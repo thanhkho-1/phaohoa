@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>Firework Duy</title>
+<style>
+html,body{
+    margin:0;
+    padding:0;
+    background:black;
+    overflow:hidden;
+}
+canvas{
+    position:absolute;
+    top:0;left:0;
+}
+#text{
+    position:absolute;
+    top:50%;
+    left:50%;
+    transform:translate(-50%,-50%);
+    font-size:24px;
+    font-weight:bold;
+    font-family:Arial;
+    color:white;
+    text-align:center;
+    width:70%;
+    line-height:1.6;
+    pointer-events:none;
+    text-shadow:
+        0 0 6px black,
+        0 0 12px black,
+        0 0 20px black;
+}
+</style>
+</head>
+<body>
+
+<canvas id="c"></canvas>
+<div id="text"></div>
+
+<audio id="fire" src="firework.mp3" autoplay loop></audio>
+<audio id="tet" src="tet.mp3" autoplay loop></audio>
+
+<script>
+const canvas = document.getElementById("c");
+const ctx = canvas.getContext("2d");
+canvas.width = innerWidth;
+canvas.height = innerHeight;
+
+window.onresize = ()=>{
+    canvas.width = innerWidth;
+    canvas.height = innerHeight;
+};
+
+let particles = [];
+let hearts = [];
+let activeFireworks = 0;
+let canLaunch = true;
+let waitingNextBatch = false;
+
+function rand(min,max){
+    return Math.random()*(max-min)+min;
+}
+
+// ===== LOAD IMAGE =====
+const images=[];
+["tml.png","tml2.png","tml3.png","tml4.png"].forEach(src=>{
+    const img=new Image();
+    img.src=src;
+    images.push(img);
+});
+
+// ===== MUSIC =====
+document.body.addEventListener("click",()=>{
+    fire.play();
+    tet.play();
+},{once:true});
+
+// ===== TEXT =====
+const message="🎉 Chúc Trần Mai Linh năm mới an khang thịnh vượng, vạn sự như ý. Mong bạn luôn rạng rỡ như nắng xuân, giữ mãi nụ cười tươi và trái tim ấm áp. Năm mới chúc Linh học tập, làm việc thật tốt, đạt nhiều thành công và chinh phục mọi mục tiêu đã đề ra. Gia đình luôn hạnh phúc, bình an, sum vầy yêu thương. Tiền tài đủ đầy, sức khỏe dồi dào, mỗi ngày đều tràn ngập niềm vui và những điều may mắn. Xuân về mang theo khởi đầu mới, thắng lợi mới, hạnh phúc mới";
+
+const textEl=document.getElementById("text");
+let index = 0;
+
+(function typeText(){
+    if(index<=message.length){
+        textEl.innerText=message.slice(0,index);
+        textEl.style.color=`hsl(${Math.random()*360},100%,65%)`;
+        textEl.style.transform=
+          `translate(-50%,-50%) translate(${rand(-2,2)}px,${rand(-2,2)}px)`;
+        index++;
+        setTimeout(typeText,200);
+    }
+})();
+
+// ===== HEART (TĂNG SỐ LƯỢNG) =====
+function spawnHeart(){
+    for(let i = 0; i < 3; i++){   // tăng số tim mỗi lần tạo
+        hearts.push({
+            x:rand(0,canvas.width),
+            y:canvas.height+20,
+            size:rand(8,16),
+            vy:rand(0.5,1.5),
+            color:`hsl(${Math.random()*360},100%,60%)`,
+            life:canvas.height+150
+        });
+    }
+}
+
+setInterval(spawnHeart,80); // tăng tần suất tạo tim
+
+function drawHeart(x,y,s,c){
+    ctx.fillStyle=c;
+    ctx.beginPath();
+    ctx.moveTo(x,y);
+    ctx.bezierCurveTo(x-s,y-s,x-2*s,y+s/2,x,y+s);
+    ctx.bezierCurveTo(x+2*s,y+s/2,x+s,y-s,x,y);
+    ctx.fill();
+}
+
+// ===== FIREWORK =====
+function launchFirework(){
+    activeFireworks++;
+    const x=rand(100,canvas.width-100);
+    let y=canvas.height;
+    const targetY=rand(canvas.height*0.2,canvas.height*0.5);
+    const speed=rand(6,9);
+    let trail=[];
+
+    function fly(){
+        trail.push({x,y});
+        if(trail.length>12) trail.shift();
+        for(let t of trail){
+            ctx.fillStyle="orange";
+            ctx.beginPath();
+            ctx.arc(t.x,t.y,3,0,Math.PI*2);
+            ctx.fill();
+        }
+        y-=speed;
+        if(y>targetY){
+            requestAnimationFrame(fly);
+        }else{
+            explode(x,y);
+            activeFireworks--;
+        }
+    }
+    fly();
+}
+
+// ===== EXPLODE =====
+function explode(x,y){
+    for(let i=0;i<80;i++){
+        let a=Math.random()*Math.PI*2;
+        let s=rand(2,6);
+        particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:120,type:"dot",
+            color:`hsl(${Math.random()*360},100%,60%)`});
+    }
+    for(let i=0;i<25;i++){
+        let a=Math.random()*Math.PI*2;
+        let s=rand(1,4);
+        particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:140,type:"text",
+            text:Math.random()>0.5?"hi":"🌹",
+            color:`hsl(${Math.random()*360},100%,60%)`});
+    }
+    for(let i=0;i<10;i++){
+        let a=Math.random()*Math.PI*2;
+        let s=rand(1,4);
+        particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:150,type:"img",
+            size:rand(15,60),img:images[Math.floor(Math.random()*images.length)]});
+    }
+    for(let a=0;a<Math.PI*2;a+=0.18){
+        let r=10;
+        let hx=r*16*Math.pow(Math.sin(a),3);
+        let hy=-r*(13*Math.cos(a)-5*Math.cos(2*a)-2*Math.cos(3*a)-Math.cos(4*a));
+        particles.push({x,y,vx:hx*0.02,vy:hy*0.02,life:180,type:"img",
+            size:rand(20,40),img:images[Math.floor(Math.random()*images.length)]});
+    }
+}
+
+// ===== BATCH =====
+function launchBatch(){
+    if(!canLaunch) return;
+    canLaunch=false;
+    for(let i=0;i<7;i++) launchFirework();
+}
+
+// ===== ANIMATE =====
+function animate(){
+    ctx.fillStyle="rgba(0,0,0,0.25)";
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+
+    for(let i=hearts.length-1;i>=0;i--){
+        let h=hearts[i];
+        h.y-=h.vy; 
+        h.life--;
+        drawHeart(h.x,h.y,h.size,h.color);
+        if(h.life<=0) hearts.splice(i,1);
+    }
+
+    for(let i=particles.length-1;i>=0;i--){
+        let p=particles[i];
+        p.x+=p.vx; 
+        p.y+=p.vy; 
+        p.vy+=0.03; 
+        p.life--;
+        if(p.type==="text"){
+            ctx.fillStyle=p.color;
+            ctx.font="14px Arial";
+            ctx.fillText(p.text,p.x,p.y);
+        }else if(p.type==="img"){
+            ctx.drawImage(p.img,p.x,p.y,p.size,p.size);
+        }else{
+            ctx.fillStyle=p.color;
+            ctx.beginPath();
+            ctx.arc(p.x,p.y,3,0,Math.PI*2);
+            ctx.fill();
+        }
+        if(p.life<=0) particles.splice(i,1);
+    }
+
+    if(
+        particles.length < 40 &&
+        activeFireworks === 0 &&
+        !canLaunch &&
+        !waitingNextBatch
+    ){
+        waitingNextBatch=true;
+        setTimeout(()=>{
+            canLaunch=true;
+            waitingNextBatch=false;
+            launchBatch();
+        },600);
+    }
+
+    requestAnimationFrame(animate);
+}
+
+animate();
+launchBatch();
+</script>
+</body>
+</html>
